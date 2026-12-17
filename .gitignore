@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Downloaded models, checkpoints & outputs
+models/
+checkpoints/
+outputs/
+*.safetensors
+*.pt
+*.bin
+*.wav
+*.mp3
+*.flac
+
+# OS & editor
+.DS_Store
+.vscode/
+.idea/
+*.swp

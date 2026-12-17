@@ -1,0 +1,27 @@
+# Core PyTorch & Hugging Face stack (for MiniCPM-o 4.5 + DuplexAct LoRA)
+torch>=2.2.0
+torchaudio>=2.2.0
+transformers==4.51.2
+peft>=0.14.0
+accelerate>=0.30.1
+huggingface_hub>=0.25.0
+safetensors>=0.4.3
+
+# Native streaming speech synthesis (Token2wav / Flow + HiFT) for MiniCPM-o 4.5
+minicpmo-utils>=1.0.5
+vocos>=0.1.0
+vector-quantize-pytorch>=1.18.5
+
+# Audio I/O & signal processing
+numpy>=1.24.0
+scipy>=1.11.0
+soundfile>=0.12.1
+librosa>=0.9.0
+
+# Pluggable OpenAI-compatible Agentic LLM backend & Web Demo UI
+openai>=1.50.0
+httpx>=0.27.0
+gradio>=4.44.0
+
+# Optional: Causal ASR Grounding plug-in (--whisper-model)
+openai-whisper>=20240930
