@@ -19,10 +19,12 @@ import collections
 import dataclasses
 import json
 import math
+import queue
 import re
+import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -229,8 +231,16 @@ class DuplexActEngine:
         max_new_tokens: int = 96,
         force_listen_units: int = 1,
         tool_registry: Optional[DemoToolRegistry] = None,
+        concurrent: bool = False,
     ) -> DuplexActResult:
-        """Stream an input audio file unit-by-unit on the 1s clock and synthesize 24kHz S2S audio."""
+        """Stream an input audio file unit-by-unit on the 1s clock and synthesize 24kHz S2S audio.
+
+        Args:
+            concurrent: When False (default), runs deterministic offline timeline scheduling using
+                measured backend latency for reproducible WAV demos. When True, executes optional
+                Whisper grounding and backend tool calls on background worker threads while pacing
+                the 1s frontend loop on a monotonic wall clock with revision-checked result delivery.
+        """
         llm = self.model.llm
         embed_fn = llm.get_input_embeddings()
         tok = self.tokenizer
@@ -298,7 +308,12 @@ class DuplexActEngine:
             else None
         )
 
-        pending_events: Dict[int, List[str]] = collections.defaultdict(list)
+        pending_events: Dict[int, List[Tuple[int, str]]] = collections.defaultdict(list)
+        async_inbox: queue.Queue[Tuple[int, str, Dict[str, Any]]] = queue.Queue()
+        active_workers: List[threading.Thread] = []
+        active_worker_count = 0
+        worker_lock = threading.Lock()
+        backend_lock = threading.Lock()
         control_counter = 0
         revision = 0
         delegations: List[Dict[str, Any]] = []
@@ -316,297 +331,439 @@ class DuplexActEngine:
 
         model_canvas_24k = np.zeros((n_units + 10) * OUT_SR, dtype=np.float32)
         play_cursor = 0
+        wall_t0 = time.monotonic()
 
-        for u_idx in range(n_units):
-            t_u = unit_end_s(u_idx)
+        try:
+            for u_idx in range(n_units):
+                t_u = unit_end_s(u_idx)
+                if concurrent:
+                    target_wall = wall_t0 + t_u
+                    sleep_s = target_wall - time.monotonic()
+                    if sleep_s > 0:
+                        time.sleep(sleep_s)
 
-            # Poll asynchronous inbox for ready backend events
-            ev_texts: List[str] = []
-            for k_u in sorted(list(pending_events.keys())):
-                if k_u <= u_idx:
-                    ev_texts.extend(pending_events.pop(k_u))
-            ev_str = "".join(ev_texts)
-            if '"status":"completed"' in ev_str:
-                result_delivered = True
+                # Drain completed background workers into revision-checked pending_events
+                if concurrent:
+                    while True:
+                        try:
+                            ev_rev, ev_payload, rec = async_inbox.get_nowait()
+                        except queue.Empty:
+                            break
+                        delegations.append(rec)
+                        if ev_rev == revision:
+                            pending_events[u_idx].append((ev_rev, ev_payload))
+                            has_completed_result = True
+                            quiet_after_done = 0
 
-            a_emb = audio_embeds[u_idx].to(sys_emb.dtype).unsqueeze(0)
-            parts = [unit_start_emb, a_emb]
-            if ev_str:
-                ev_ids = tok.encode(ev_str, add_special_tokens=False)
-                if ev_ids:
-                    parts.append(embed_fn(torch.tensor([ev_ids], dtype=torch.long, device=self.device)))
-            step_embeds = torch.cat(parts, dim=1)
+                # Poll inbox for ready events belonging to the current revision (discard superseded revisions)
+                ev_texts: List[str] = []
+                for k_u in sorted(list(pending_events.keys())):
+                    if k_u <= u_idx:
+                        for ev_rev, ev_payload in pending_events.pop(k_u):
+                            if ev_rev == revision:
+                                ev_texts.append(ev_payload)
+                ev_str = "".join(ev_texts)
+                if '"status":"completed"' in ev_str:
+                    result_delivered = True
 
-            t_dec0 = time.time()
-            out = llm(inputs_embeds=step_embeds, past_key_values=past_kv, use_cache=True, output_hidden_states=True)
-            past_kv = out.past_key_values
+                a_emb = audio_embeds[u_idx].to(sys_emb.dtype).unsqueeze(0)
+                parts = [unit_start_emb, a_emb]
+                if ev_str:
+                    ev_ids = tok.encode(ev_str, add_special_tokens=False)
+                    if ev_ids:
+                        parts.append(embed_fn(torch.tensor([ev_ids], dtype=torch.long, device=self.device)))
+                step_embeds = torch.cat(parts, dim=1)
 
-            gen_ids: List[int] = []
-            tts_hidden_in_unit = []
-            in_tool_call = False
-            end_of_turn = False
-
-            if u_idx < force_listen_units and not ev_str:
-                gen_ids = [listen_id]
-                tok_emb = embed_fn(torch.tensor([[listen_id]], dtype=torch.long, device=self.device))
-                out = llm(inputs_embeds=tok_emb, past_key_values=past_kv, use_cache=True)
+                t_dec0 = time.time()
+                out = llm(inputs_embeds=step_embeds, past_key_values=past_kv, use_cache=True, output_hidden_states=True)
                 past_kv = out.past_key_values
-            else:
-                next_tok = int(out.logits[0, -1, :].argmax().item())
-                for _ in range(max_new_tokens):
-                    gen_ids.append(next_tok)
-                    if next_tok == tool_call_id:
-                        in_tool_call = True
 
-                    tok_emb = embed_fn(torch.tensor([[next_tok]], dtype=torch.long, device=self.device))
-                    need_hidden = (next_tok not in stop_ids) and (next_tok != listen_id)
-                    out = llm(
-                        inputs_embeds=tok_emb,
-                        past_key_values=past_kv,
-                        use_cache=True,
-                        output_hidden_states=need_hidden,
-                    )
+                gen_ids: List[int] = []
+                tts_hidden_in_unit = []
+                in_tool_call = False
+                end_of_turn = False
+
+                if u_idx < force_listen_units and not ev_str:
+                    gen_ids = [listen_id]
+                    tok_emb = embed_fn(torch.tensor([[listen_id]], dtype=torch.long, device=self.device))
+                    out = llm(inputs_embeds=tok_emb, past_key_values=past_kv, use_cache=True)
                     past_kv = out.past_key_values
-
-                    if next_tok == turn_eos_id:
-                        end_of_turn = True
-                    if need_hidden and (not in_tool_call) and (next_tok not in non_tts_ids):
-                        tts_hidden_in_unit.append([next_tok, out.hidden_states[-1], next_tok == turn_eos_id])
-                    if next_tok == tool_call_end_id:
-                        in_tool_call = False
-                    if next_tok in stop_ids:
-                        break
+                else:
                     next_tok = int(out.logits[0, -1, :].argmax().item())
+                    for _ in range(max_new_tokens):
+                        gen_ids.append(next_tok)
+                        if next_tok == tool_call_id:
+                            in_tool_call = True
 
-            if not gen_ids or gen_ids[-1] != unit_end_id:
-                out = llm(inputs_embeds=unit_end_emb, past_key_values=past_kv, use_cache=True)
-                past_kv = out.past_key_values
-            dt_front = time.time() - t_dec0
+                        tok_emb = embed_fn(torch.tensor([[next_tok]], dtype=torch.long, device=self.device))
+                        need_hidden = (next_tok not in stop_ids) and (next_tok != listen_id)
+                        out = llm(
+                            inputs_embeds=tok_emb,
+                            past_key_values=past_kv,
+                            use_cache=True,
+                            output_hidden_states=need_hidden,
+                        )
+                        past_kv = out.past_key_values
 
-            gen_text = tok.decode(gen_ids, skip_special_tokens=False)
-            is_speak = speak_id in gen_ids
-            is_listen = (listen_id in gen_ids) and (not is_speak)
-            has_delegation = (tool_call_id in gen_ids) or ("<tool_call>" in gen_text)
+                        if next_tok == turn_eos_id:
+                            end_of_turn = True
+                        if need_hidden and (not in_tool_call) and (next_tok not in non_tts_ids):
+                            tts_hidden_in_unit.append([next_tok, out.hidden_states[-1], next_tok == turn_eos_id])
+                        if next_tok == tool_call_end_id:
+                            in_tool_call = False
+                        if next_tok in stop_ids:
+                            break
+                        next_tok = int(out.logits[0, -1, :].argmax().item())
 
-            # 1. Dispatch asynchronous backend execution on delegation triggers
-            if has_delegation and backend is not None:
-                for ctrl in parse_delegation_calls(gen_text):
-                    c_name = ctrl.get("name", "delegate")
-                    c_args = ctrl.get("arguments") if isinstance(ctrl.get("arguments"), dict) else {}
-                    ctrl_id = f"control_{control_counter}"
-                    revision += 1
-                    control_counter += 1
+                if not gen_ids or gen_ids[-1] != unit_end_id:
+                    out = llm(inputs_embeds=unit_end_emb, past_key_values=past_kv, use_cache=True)
+                    past_kv = out.past_key_values
+                dt_front = time.time() - t_dec0
 
-                    acc_unit = u_idx + 1
-                    acc_ev = {
-                        "event_id": f"accepted_{control_counter - 1}",
-                        "task_id": "task_1",
-                        "revision": revision,
-                        "status": "accepted",
-                        "caused_by": ctrl_id,
-                        "available_at_ms": round((t_u + dt_front) * 1000.0, 2),
-                        "delivered_unit": acc_unit,
-                        "delivered_at_ms": round(unit_end_s(acc_unit) * 1000.0, 2),
-                    }
-                    pending_events[acc_unit].append(
-                        f"<tool_response>{json.dumps(acc_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>"
-                    )
+                gen_text = tok.decode(gen_ids, skip_special_tokens=False)
+                is_speak = speak_id in gen_ids
+                is_listen = (listen_id in gen_ids) and (not is_speak)
+                has_delegation = (tool_call_id in gen_ids) or ("<tool_call>" in gen_text)
 
-                    t_call_stream = round(t_u + dt_front, 3)
-                    whisper_txt: Optional[str] = None
-                    dt_whisper = 0.0
-                    if use_whisper_grounding and self.grounder is not None and c_name != "cancel":
+                # 1. Dispatch backend execution (or invalidate pending revisions on cancel)
+                if has_delegation and backend is not None:
+                    for ctrl in parse_delegation_calls(gen_text):
+                        c_name = ctrl.get("name", "delegate")
+                        c_args = ctrl.get("arguments") if isinstance(ctrl.get("arguments"), dict) else {}
+                        ctrl_id = f"control_{control_counter}"
+                        revision += 1
+                        cur_rev = revision
+                        control_counter += 1
+                        t_call_stream = round(t_u + dt_front, 3)
+
+                        # Invalidate queued results from superseded revisions
+                        for k_u in list(pending_events.keys()):
+                            pending_events[k_u] = [(r, p) for (r, p) in pending_events[k_u] if r >= cur_rev]
+                            if not pending_events[k_u]:
+                                del pending_events[k_u]
+
+                        if c_name == "cancel":
+                            cancel_unit = u_idx + 1
+                            cancel_ev = {
+                                "event_id": f"cancelled_{control_counter - 1}",
+                                "task_id": "task_1",
+                                "revision": cur_rev,
+                                "status": "cancelled",
+                                "caused_by": ctrl_id,
+                                "available_at_ms": round(t_call_stream * 1000.0, 2),
+                                "delivered_unit": cancel_unit,
+                                "delivered_at_ms": round(unit_end_s(cancel_unit) * 1000.0, 2),
+                                "text": "Pending request cancelled.",
+                            }
+                            pending_events[cancel_unit].append(
+                                (
+                                    cur_rev,
+                                    f"<tool_response>{json.dumps(cancel_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>",
+                                )
+                            )
+                            delegations.append(
+                                {
+                                    "unit_index": u_idx,
+                                    "stream_time_s": t_call_stream,
+                                    "revision": cur_rev,
+                                    "control_name": c_name,
+                                    "control_args": c_args,
+                                    "backend_latency_s": 0.0,
+                                    "deliver_unit": cancel_unit,
+                                    "backend_summary": "Pending request cancelled.",
+                                    "spoken_summary": "Pending request cancelled.",
+                                    "api_calls": [],
+                                }
+                            )
+                            continue
+
+                        acc_unit = u_idx + 1
+                        acc_ev = {
+                            "event_id": f"accepted_{control_counter - 1}",
+                            "task_id": "task_1",
+                            "revision": cur_rev,
+                            "status": "accepted",
+                            "caused_by": ctrl_id,
+                            "available_at_ms": round(t_call_stream * 1000.0, 2),
+                            "delivered_unit": acc_unit,
+                            "delivered_at_ms": round(unit_end_s(acc_unit) * 1000.0, 2),
+                        }
+                        pending_events[acc_unit].append(
+                            (
+                                cur_rev,
+                                f"<tool_response>{json.dumps(acc_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>",
+                            )
+                        )
+
                         causal_end = min(
                             len(raw_wav_16k),
                             int(round(FIRST_CHUNK_S * IN_SR)) + u_idx * int(round(STEP_CHUNK_S * IN_SR)),
                         )
-                        whisper_txt, dt_whisper = self.grounder.transcribe_prefix(raw_wav_16k[:causal_end])
+                        prefix_snapshot = raw_wav_16k[:causal_end].copy() if (use_whisper_grounding and self.grounder is not None) else None
+                        ev_num = control_counter - 1
 
-                    summary_text, dt_backend, new_calls = backend.execute_control(
-                        c_name,
-                        c_args,
-                        t_call_stream,
-                        whisper_transcript=whisper_txt,
-                        whisper_latency_s=dt_whisper,
-                    )
-                    spoken_summary = normalize_spoken_text(summary_text) if spoken_norm else summary_text
-                    t_avail = t_call_stream + dt_whisper + dt_backend
-                    deliver_u = max(u_idx + 1, first_unit_at_or_after_s(t_avail))
+                        if concurrent:
+                            def _run_worker(
+                                _rev: int = cur_rev,
+                                _u: int = u_idx,
+                                _ctrl_id: str = ctrl_id,
+                                _ev_num: int = ev_num,
+                                _name: str = c_name,
+                                _args: Dict[str, Any] = dict(c_args),
+                                _t_call: float = t_call_stream,
+                                _prefix: Optional[np.ndarray] = prefix_snapshot,
+                            ) -> None:
+                                nonlocal active_worker_count
+                                try:
+                                    w_txt: Optional[str] = None
+                                    dt_w = 0.0
+                                    if _prefix is not None and self.grounder is not None:
+                                        w_txt, dt_w = self.grounder.transcribe_prefix(_prefix)
+                                    with backend_lock:
+                                        s_txt, dt_b, n_calls = backend.execute_control(
+                                            _name,
+                                            _args,
+                                            _t_call,
+                                            whisper_transcript=w_txt,
+                                            whisper_latency_s=dt_w,
+                                        )
+                                    spk_sum = normalize_spoken_text(s_txt) if spoken_norm else s_txt
+                                    t_done = round(time.monotonic() - wall_t0, 3)
+                                    r_ev = {
+                                        "event_id": f"result_{_ev_num}",
+                                        "task_id": "task_1",
+                                        "revision": _rev,
+                                        "status": "completed",
+                                        "caused_by": _ctrl_id,
+                                        "available_at_ms": round(t_done * 1000.0, 2),
+                                        "text": spk_sum,
+                                    }
+                                    payload = f"<tool_response>{json.dumps(r_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>"
+                                    w_rec: Dict[str, Any] = {
+                                        "unit_index": _u,
+                                        "stream_time_s": _t_call,
+                                        "revision": _rev,
+                                        "control_name": _name,
+                                        "control_args": _args,
+                                        "backend_latency_s": round(dt_b, 3),
+                                        "wall_complete_s": t_done,
+                                        "backend_summary": s_txt,
+                                        "spoken_summary": spk_sum,
+                                        "api_calls": [{"function": c["function"], "args": c["args"]} for c in n_calls],
+                                    }
+                                    if w_txt is not None:
+                                        w_rec["whisper_latency_s"] = round(dt_w, 3)
+                                        w_rec["whisper_transcript"] = w_txt
+                                    async_inbox.put((_rev, payload, w_rec))
+                                finally:
+                                    with worker_lock:
+                                        active_worker_count -= 1
 
-                    res_ev = {
-                        "event_id": f"result_{control_counter - 1}",
-                        "task_id": "task_1",
-                        "revision": revision,
-                        "status": "completed",
-                        "caused_by": ctrl_id,
-                        "available_at_ms": round(t_avail * 1000.0, 2),
-                        "delivered_unit": deliver_u,
-                        "delivered_at_ms": round(unit_end_s(deliver_u) * 1000.0, 2),
-                        "text": spoken_summary,
-                    }
-                    pending_events[deliver_u].append(
-                        f"<tool_response>{json.dumps(res_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>"
+                            with worker_lock:
+                                active_worker_count += 1
+                            th = threading.Thread(target=_run_worker, daemon=True)
+                            th.start()
+                            active_workers.append(th)
+                        else:
+                            whisper_txt: Optional[str] = None
+                            dt_whisper = 0.0
+                            if prefix_snapshot is not None and self.grounder is not None:
+                                whisper_txt, dt_whisper = self.grounder.transcribe_prefix(prefix_snapshot)
+
+                            summary_text, dt_backend, new_calls = backend.execute_control(
+                                c_name,
+                                c_args,
+                                t_call_stream,
+                                whisper_transcript=whisper_txt,
+                                whisper_latency_s=dt_whisper,
+                            )
+                            spoken_summary = normalize_spoken_text(summary_text) if spoken_norm else summary_text
+                            t_avail = t_call_stream + dt_whisper + dt_backend
+                            deliver_u = max(u_idx + 1, first_unit_at_or_after_s(t_avail))
+
+                            res_ev = {
+                                "event_id": f"result_{ev_num}",
+                                "task_id": "task_1",
+                                "revision": cur_rev,
+                                "status": "completed",
+                                "caused_by": ctrl_id,
+                                "available_at_ms": round(t_avail * 1000.0, 2),
+                                "delivered_unit": deliver_u,
+                                "delivered_at_ms": round(unit_end_s(deliver_u) * 1000.0, 2),
+                                "text": spoken_summary,
+                            }
+                            pending_events[deliver_u].append(
+                                (
+                                    cur_rev,
+                                    f"<tool_response>{json.dumps(res_ev, ensure_ascii=False, separators=(',', ':'))}</tool_response>",
+                                )
+                            )
+                            has_completed_result = True
+                            quiet_after_done = 0
+
+                            rec: Dict[str, Any] = {
+                                "unit_index": u_idx,
+                                "stream_time_s": t_call_stream,
+                                "revision": cur_rev,
+                                "control_name": c_name,
+                                "control_args": c_args,
+                                "backend_latency_s": round(dt_backend, 3),
+                                "deliver_unit": deliver_u,
+                                "backend_summary": summary_text,
+                                "spoken_summary": spoken_summary,
+                                "api_calls": [{"function": c["function"], "args": c["args"]} for c in new_calls],
+                            }
+                            if whisper_txt is not None:
+                                rec["whisper_latency_s"] = round(dt_whisper, 3)
+                                rec["whisper_transcript"] = whisper_txt
+                            delegations.append(rec)
+
+                # 2. Native Streaming TTS + Atomic Instant Barge-in Abort & TTS Cache Reset
+                was_new_turn = not tts_in_turn
+                n_tts_toks = 0
+
+                if is_listen or not tts_hidden_in_unit:
+                    if tts_in_turn and is_listen:
+                        cut_pos = min(int(round((t_u + dt_front) * OUT_SR)), len(model_canvas_24k))
+                        if play_cursor > cut_pos:
+                            model_canvas_24k[cut_pos:play_cursor] = 0.0
+                            play_cursor = cut_pos
+                        if cut_pos > 0:
+                            fade_n = min(cut_pos, int(OUT_SR * 0.02))
+                            model_canvas_24k[cut_pos - fade_n : cut_pos] = fade_out_tail(
+                                model_canvas_24k[cut_pos - fade_n : cut_pos], fade_ms=20.0, sr=OUT_SR
+                            )
+                        self.duplex.tts_text_start_pos = 0
+                        self.duplex.tts_past_key_values = None
+                        self.duplex.tts_current_turn_start_time = None
+                        self.duplex._reset_token2wav_for_new_turn()
+                        tts_in_turn = False
+                        barge_in_events.append({"unit_index": u_idx, "time_s": round(t_u, 2)})
+                    elif end_of_turn and tts_in_turn:
+                        self.duplex.tts_text_start_pos = 0
+                        self.duplex.tts_past_key_values = None
+                        self.duplex.tts_current_turn_start_time = None
+                        self.duplex._reset_token2wav_for_new_turn()
+                        tts_in_turn = False
+                    listen_ms_list.append((avg_enc_s + dt_front) * 1000.0)
+                else:
+                    tts_in_turn = True
+                    t_tts0 = time.time()
+                    tts_cond = self.duplex._convert_results_to_tts_input(tts_hidden_in_unit)
+                    max_tok = 75 if end_of_turn else 26
+                    min_tok = 0 if (end_of_turn or self.duplex.tts_text_start_pos == 0) else 26
+                    force_flush = self.duplex.tts_text_start_pos == 0
+
+                    new_tokens, old_kv = self.model.tts.generate_chunk(
+                        inputs_embeds=tts_cond,
+                        temperature=self.duplex.tts_temperature,
+                        repetition_penalty=self.duplex.tts_repetition_penalty,
+                        eos_token=self.duplex.tts_eos_token,
+                        force_no_stop=False,
+                        max_new_token=max_tok,
+                        min_new_tokens=min_tok,
+                        past_key_values=self.duplex.tts_past_key_values,
+                        logits_processors=self.duplex.tts_logits_processors,
+                        text_start_pos=self.duplex.tts_text_start_pos,
                     )
-                    has_completed_result = True
+                    self.duplex.tts_past_key_values = old_kv
+                    self.duplex.tts_text_start_pos += tts_cond.shape[1] + new_tokens.shape[1]
+                    all_new_toks = [new_tokens[new_tokens != self.duplex.tts_eos_token].reshape(-1)]
+
+                    # Clean interruptible End-of-Turn drain (<25 tokens)
+                    if end_of_turn and int(new_tokens.numel()) >= 25:
+                        for _ in range(6):
+                            drain_toks, drain_kv = self.model.tts.generate_chunk(
+                                inputs_embeds=audio_bos_emb,
+                                temperature=self.duplex.tts_temperature,
+                                repetition_penalty=self.duplex.tts_repetition_penalty,
+                                eos_token=self.duplex.tts_eos_token,
+                                force_no_stop=False,
+                                max_new_token=26,
+                                min_new_tokens=0,
+                                past_key_values=self.duplex.tts_past_key_values,
+                                logits_processors=self.duplex.tts_logits_processors,
+                                text_start_pos=self.duplex.tts_text_start_pos,
+                            )
+                            n_d = int(drain_toks.numel())
+                            self.duplex.tts_past_key_values = drain_kv
+                            self.duplex.tts_text_start_pos += audio_bos_emb.shape[1] + drain_toks.shape[1]
+                            if n_d > 0:
+                                all_new_toks.append(drain_toks[drain_toks != self.duplex.tts_eos_token].reshape(-1))
+                            if n_d < 25:
+                                break
+
+                    cost_tts = time.time() - t_tts0
+                    valid_toks = (
+                        torch.cat(all_new_toks, dim=0)
+                        if all_new_toks
+                        else torch.empty(0, dtype=torch.long, device=self.device)
+                    )
+                    n_tts_toks = int(valid_toks.numel())
+
+                    if end_of_turn:
+                        self.duplex.tts_text_start_pos = 0
+                        self.duplex.tts_past_key_values = None
+                        self.duplex.tts_current_turn_start_time = None
+                        tts_in_turn = False
+
+                    t_t2w0 = time.time()
+                    chunk_wav = self.duplex._generate_waveform_from_tokens(
+                        valid_toks, str(self.ref_audio_path), is_last_chunk=end_of_turn, force_flush=force_flush
+                    )
+                    cost_t2w = time.time() - t_t2w0
+
+                    if end_of_turn:
+                        self.duplex._reset_token2wav_for_new_turn()
+
+                    tot_ms = (avg_enc_s + dt_front + cost_tts + cost_t2w) * 1000.0
+                    all_speak_ms_list.append(tot_ms)
+                    if not end_of_turn:
+                        steady_speak_ms_list.append(tot_ms)
+
+                    if chunk_wav is not None and len(chunk_wav) > 0:
+                        chunk_wav = np.asarray(chunk_wav, dtype=np.float32)
+                        if was_new_turn:
+                            start_s = t_u + dt_front + (0.35 if end_of_turn else cost_tts) + (0.25 if end_of_turn else cost_t2w)
+                            write_pos = max(play_cursor, int(round(start_s * OUT_SR)))
+                        else:
+                            write_pos = max(play_cursor, int(round(t_u * OUT_SR)))
+                        need_len = write_pos + len(chunk_wav)
+                        if need_len > len(model_canvas_24k):
+                            model_canvas_24k = np.pad(model_canvas_24k, (0, need_len - len(model_canvas_24k) + OUT_SR))
+                        model_canvas_24k[write_pos : write_pos + len(chunk_wav)] = chunk_wav
+                        play_cursor = write_pos + len(chunk_wav)
+
+                spoken = clean_spoken_text(gen_text) if is_speak else ""
+                with worker_lock:
+                    workers_busy = active_worker_count > 0
+                if spoken:
+                    spoken_pieces.append(spoken)
+                    if result_delivered:
+                        spoke_after_result = True
                     quiet_after_done = 0
+                elif t_u > wav_dur_s + 1.5 and (not pending_events) and (not workers_busy) and async_inbox.empty():
+                    if (has_completed_result and spoke_after_result) or (mode != "agentic") or (t_u > wav_dur_s + 6.0):
+                        quiet_after_done += 1
 
-                    rec: Dict[str, Any] = {
-                        "unit_index": u_idx,
-                        "stream_time_s": t_call_stream,
-                        "control_name": c_name,
-                        "control_args": c_args,
-                        "backend_latency_s": round(dt_backend, 3),
-                        "deliver_unit": deliver_u,
-                        "backend_summary": summary_text,
-                        "spoken_summary": spoken_summary,
-                        "api_calls": [{"function": c["function"], "args": c["args"]} for c in new_calls],
-                    }
-                    if whisper_txt is not None:
-                        rec["whisper_latency_s"] = round(dt_whisper, 3)
-                        rec["whisper_transcript"] = whisper_txt
-                    delegations.append(rec)
+                if spoken or has_delegation or ev_str:
+                    unit_trace.append(
+                        {
+                            "unit": u_idx,
+                            "time_s": round(t_u, 2),
+                            "decision": "speak" if is_speak else "listen",
+                            "tts_tokens": n_tts_toks,
+                            "end_of_turn": end_of_turn,
+                            "injected_event": ev_str[:160] if ev_str else "",
+                            "output": gen_text[:240],
+                        }
+                    )
 
-            # 2. Native Streaming TTS + Atomic Instant Barge-in Abort & TTS Cache Reset
-            was_new_turn = not tts_in_turn
-            n_tts_toks = 0
-
-            if is_listen or not tts_hidden_in_unit:
-                if tts_in_turn and is_listen:
-                    cut_pos = min(int(round((t_u + dt_front) * OUT_SR)), len(model_canvas_24k))
-                    if play_cursor > cut_pos:
-                        model_canvas_24k[cut_pos:play_cursor] = 0.0
-                        play_cursor = cut_pos
-                    if cut_pos > 0:
-                        fade_n = min(cut_pos, int(OUT_SR * 0.02))
-                        model_canvas_24k[cut_pos - fade_n : cut_pos] = fade_out_tail(
-                            model_canvas_24k[cut_pos - fade_n : cut_pos], fade_ms=20.0, sr=OUT_SR
-                        )
-                    self.duplex.tts_text_start_pos = 0
-                    self.duplex.tts_past_key_values = None
-                    self.duplex.tts_current_turn_start_time = None
-                    self.duplex._reset_token2wav_for_new_turn()
-                    tts_in_turn = False
-                    barge_in_events.append({"unit_index": u_idx, "time_s": round(t_u, 2)})
-                elif end_of_turn and tts_in_turn:
-                    self.duplex.tts_text_start_pos = 0
-                    self.duplex.tts_past_key_values = None
-                    self.duplex.tts_current_turn_start_time = None
-                    self.duplex._reset_token2wav_for_new_turn()
-                    tts_in_turn = False
-                listen_ms_list.append((avg_enc_s + dt_front) * 1000.0)
-            else:
-                tts_in_turn = True
-                t_tts0 = time.time()
-                tts_cond = self.duplex._convert_results_to_tts_input(tts_hidden_in_unit)
-                max_tok = 75 if end_of_turn else 26
-                min_tok = 0 if (end_of_turn or self.duplex.tts_text_start_pos == 0) else 26
-                force_flush = self.duplex.tts_text_start_pos == 0
-
-                new_tokens, old_kv = self.model.tts.generate_chunk(
-                    inputs_embeds=tts_cond,
-                    temperature=self.duplex.tts_temperature,
-                    repetition_penalty=self.duplex.tts_repetition_penalty,
-                    eos_token=self.duplex.tts_eos_token,
-                    force_no_stop=False,
-                    max_new_token=max_tok,
-                    min_new_tokens=min_tok,
-                    past_key_values=self.duplex.tts_past_key_values,
-                    logits_processors=self.duplex.tts_logits_processors,
-                    text_start_pos=self.duplex.tts_text_start_pos,
-                )
-                self.duplex.tts_past_key_values = old_kv
-                self.duplex.tts_text_start_pos += tts_cond.shape[1] + new_tokens.shape[1]
-                all_new_toks = [new_tokens[new_tokens != self.duplex.tts_eos_token].reshape(-1)]
-
-                # Clean interruptible End-of-Turn drain (<25 tokens)
-                if end_of_turn and int(new_tokens.numel()) >= 25:
-                    for _ in range(6):
-                        drain_toks, drain_kv = self.model.tts.generate_chunk(
-                            inputs_embeds=audio_bos_emb,
-                            temperature=self.duplex.tts_temperature,
-                            repetition_penalty=self.duplex.tts_repetition_penalty,
-                            eos_token=self.duplex.tts_eos_token,
-                            force_no_stop=False,
-                            max_new_token=26,
-                            min_new_tokens=0,
-                            past_key_values=self.duplex.tts_past_key_values,
-                            logits_processors=self.duplex.tts_logits_processors,
-                            text_start_pos=self.duplex.tts_text_start_pos,
-                        )
-                        n_d = int(drain_toks.numel())
-                        self.duplex.tts_past_key_values = drain_kv
-                        self.duplex.tts_text_start_pos += audio_bos_emb.shape[1] + drain_toks.shape[1]
-                        if n_d > 0:
-                            all_new_toks.append(drain_toks[drain_toks != self.duplex.tts_eos_token].reshape(-1))
-                        if n_d < 25:
-                            break
-
-                cost_tts = time.time() - t_tts0
-                valid_toks = (
-                    torch.cat(all_new_toks, dim=0)
-                    if all_new_toks
-                    else torch.empty(0, dtype=torch.long, device=self.device)
-                )
-                n_tts_toks = int(valid_toks.numel())
-
-                if end_of_turn:
-                    self.duplex.tts_text_start_pos = 0
-                    self.duplex.tts_past_key_values = None
-                    self.duplex.tts_current_turn_start_time = None
-                    tts_in_turn = False
-
-                t_t2w0 = time.time()
-                chunk_wav = self.duplex._generate_waveform_from_tokens(
-                    valid_toks, str(self.ref_audio_path), is_last_chunk=end_of_turn, force_flush=force_flush
-                )
-                cost_t2w = time.time() - t_t2w0
-
-                if end_of_turn:
-                    self.duplex._reset_token2wav_for_new_turn()
-
-                tot_ms = (avg_enc_s + dt_front + cost_tts + cost_t2w) * 1000.0
-                all_speak_ms_list.append(tot_ms)
-                if not end_of_turn:
-                    steady_speak_ms_list.append(tot_ms)
-
-                if chunk_wav is not None and len(chunk_wav) > 0:
-                    chunk_wav = np.asarray(chunk_wav, dtype=np.float32)
-                    if was_new_turn:
-                        start_s = t_u + dt_front + (0.35 if end_of_turn else cost_tts) + (0.25 if end_of_turn else cost_t2w)
-                        write_pos = max(play_cursor, int(round(start_s * OUT_SR)))
-                    else:
-                        write_pos = max(play_cursor, int(round(t_u * OUT_SR)))
-                    need_len = write_pos + len(chunk_wav)
-                    if need_len > len(model_canvas_24k):
-                        model_canvas_24k = np.pad(model_canvas_24k, (0, need_len - len(model_canvas_24k) + OUT_SR))
-                    model_canvas_24k[write_pos : write_pos + len(chunk_wav)] = chunk_wav
-                    play_cursor = write_pos + len(chunk_wav)
-
-            spoken = clean_spoken_text(gen_text) if is_speak else ""
-            if spoken:
-                spoken_pieces.append(spoken)
-                if result_delivered:
-                    spoke_after_result = True
-                quiet_after_done = 0
-            elif t_u > wav_dur_s + 1.5 and not pending_events:
-                if (has_completed_result and spoke_after_result) or (mode != "agentic") or (t_u > wav_dur_s + 6.0):
-                    quiet_after_done += 1
-
-            if spoken or has_delegation or ev_str:
-                unit_trace.append(
-                    {
-                        "unit": u_idx,
-                        "time_s": round(t_u, 2),
-                        "decision": "speak" if is_speak else "listen",
-                        "tts_tokens": n_tts_toks,
-                        "end_of_turn": end_of_turn,
-                        "injected_event": ev_str[:160] if ev_str else "",
-                        "output": gen_text[:240],
-                    }
-                )
-
-            if quiet_after_done >= 3:
-                break
+                if quiet_after_done >= 3:
+                    break
+        finally:
+            for th in active_workers:
+                th.join(timeout=2.0)
 
         user_wav_24k = resample_audio(raw_wav_16k, IN_SR, OUT_SR)
         final_len = max(len(user_wav_24k), play_cursor + int(0.5 * OUT_SR))

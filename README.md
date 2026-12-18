@@ -18,7 +18,7 @@
 ## Highlights
 
 - **Lightweight Parameter-Efficient Adaptation**: Adapts only `1.32%` (`113.3M` / `8.61B`) of MiniCPM-o 4.5 via two-stage distractor-aware adaptation + zero-retraining WiSE-FT weight-space merging (`alpha = 0.85`).
-- **Real-Time 1s-Clock Native S2S**: Runs native `minicpmtts` + CosyVoice2 `Token2wav` (`24 kHz`) strictly within the 1s real-time budget, with atomic **Instant Barge-in Abort & TTS Cache Reset**.
+- **Real-Time 1s-Clock Native S2S**: Runs native `minicpmtts` + CosyVoice2 `Token2wav` (`24 kHz`) with steady-state speaking latency below `1s`, paired with atomic **Instant Barge-in Abort & TTS Cache Reset** upon the 1s-clock `<|listen|>` decision.
 - **Pluggable Asynchronous Agentic Backends**: Schema-agnostic delegation (`delegate` / `update` / `cancel`) works with any OpenAI-compatible LLM server (local `vLLM` / `SGLang` / `Ollama` or remote APIs) without retraining the speech frontend.
 - **Optional Causal ASR Grounding & Spoken Normalization**: Optionally runs strictly causal `Whisper-large-v3` over the audio prefix for higher slot accuracy under disfluency, and normalizes currencies, decimals, years, and alphanumeric IDs before streaming speech synthesis.
 
@@ -115,7 +115,7 @@ checkpoints/DuplexAct-8B-LoRA/
 ├── audio_projection_layer.pt          # Adapted audio projection layer (~41 MB)
 └── lora_adapter/
     ├── adapter_config.json            # WiSE-FT merged PEFT config (r=64, lora_alpha=128)
-    └── adapter_model.safetensors      # WiSE-FT merged LoRA weights
+    └── adapter_model.safetensors      # WiSE-FT merged LoRA weights (~369 MB, BF16)
 ```
 
 > Both `--base-model` and `--adapter` in the demo scripts also accept Hugging Face repo IDs directly (automatic download on first launch).
@@ -188,6 +188,8 @@ Each run saves three files to `--output-dir`:
 - `agent_24k.wav` — 24 kHz mono synthesized speech from DuplexAct.
 - `stereo_userL_agentR_24k.wav` — 24 kHz stereo timeline (`Left = User`, `Right = DuplexAct`) to inspect turn-taking, filler overlap, distractor rejection, and instant barge-in abort.
 - `trace.json` — Per-1s-unit decisions, delegation triggers, backend tool calls, barge-in events, and latency telemetry.
+
+> **Scheduling Modes:** By default, `run_demo.py` uses deterministic timeline scheduling based on measured backend latency for reproducible offline WAV replay, with revision tracking that discards superseded results on `update`/`cancel`. Pass `--concurrent` to dispatch backend tool execution and optional Whisper grounding on real background worker threads paced on a monotonic 1s wall clock.
 
 ### 2. Interactive Web Demo (`demo/app_gradio.py`)
 

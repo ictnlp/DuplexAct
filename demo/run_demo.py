@@ -91,6 +91,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=10.0,
         help="Extra trailing silence seconds appended after user audio for backend completion & spoken delivery.",
     )
+    parser.add_argument(
+        "--concurrent",
+        action="store_true",
+        help="Run backend tool execution on background worker threads paced on a monotonic 1s wall clock "
+        "(default: deterministic offline timeline scheduling for reproducible WAV replay).",
+    )
     return parser
 
 
@@ -116,6 +122,7 @@ def main() -> None:
         spoken_norm=not args.no_spoken_norm,
         use_whisper_grounding=args.whisper_model is not None,
         extra_tail_s=args.extra_tail_s,
+        concurrent=args.concurrent,
     )
 
     out_dir = Path(args.output_dir)
