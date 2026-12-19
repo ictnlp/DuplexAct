@@ -7,6 +7,7 @@
   <a href="#quick-start"><img src="https://img.shields.io/badge/Demo-CLI%20%26%20Gradio-blue" alt="Demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
   <a href="mailto:guoshoutao@ict.ac.cn"><img src="https://img.shields.io/badge/Contact-guoshoutao%40ict.ac.cn-red?logo=gmail&logoColor=white" alt="Email"></a>
+  <a href="https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN"><img src="https://img.shields.io/badge/Google%20Scholar-Shoutao%20Guo-4285F4?logo=googlescholar&logoColor=white" alt="Google Scholar"></a>
 </p>
 
 **DuplexAct** is a **leading open-source agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. By updating only **1.32% of parameters** (LoRA + audio projection layer) on 1,082 hours of speech and pairing the 1s-clock full-duplex frontend with a minimalist non-blocking harness, DuplexAct decouples real-time conversational floor control (turn-taking, distractor immunity, instant barge-in abort) from pluggable asynchronous tool-using LLM backends—achieving **state-of-the-art open-source agentic performance** (62.0% Pass@1 and 97.7% Tool F1 on FDB v3.0) while matching or surpassing leading proprietary real-time systems.
@@ -303,7 +304,7 @@ If you find DuplexAct useful in your research or applications, please cite:
 
 ## Contact
 
-> **Contact:** For questions, feedback, or collaboration inquiries, please open an issue or email **Shoutao Guo** at **[`guoshoutao@ict.ac.cn`](mailto:guoshoutao@ict.ac.cn)**.
+> **Contact:** For questions, feedback, or collaboration inquiries, please open an issue or reach out to **[Shoutao Guo](https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN)** ([Google Scholar](https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN)) at **[`guoshoutao@ict.ac.cn`](mailto:guoshoutao@ict.ac.cn)**.
 
 ## Acknowledgements
 
