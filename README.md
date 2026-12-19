@@ -10,7 +10,7 @@
   <a href="https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN"><img src="https://img.shields.io/badge/Google%20Scholar-Shoutao%20Guo-4285F4?logo=googlescholar&logoColor=white" alt="Google Scholar"></a>
 </p>
 
-**DuplexAct** is a **leading open-source agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. By updating only **1.32% of parameters** (LoRA + audio projection layer) on 1,082 hours of speech and pairing the 1s-clock full-duplex frontend with a minimalist non-blocking harness, DuplexAct decouples real-time conversational floor control (turn-taking, distractor immunity, instant barge-in abort) from pluggable asynchronous tool-using LLM backends—achieving **state-of-the-art open-source agentic performance** (62.0% Pass@1 and 97.7% Tool F1 on FDB v3.0) while matching or surpassing leading proprietary real-time systems.
+**DuplexAct** is a **lightweight, high-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. Updating only **1.32% of parameters** (LoRA + audio projection layer) on 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use (`62.0%` Pass@1, `97.7%` Tool F1 on FDB v3.0), overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
 
 <p align="center">
   <img src="assets/fig_method_duplexact.png" width="96%" alt="DuplexAct Framework Overview">
@@ -29,7 +29,7 @@
 
 ## Performance on Full-Duplex-Bench (FDB) v3.0
 
-On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark (100 disfluent recordings, 66 single-tool + 34 multi-tool), DuplexAct achieves **62.0% Pass@1**, **97.7% Tool F1**, **100.0% Turn-Taking**, and the lowest **3.0% Early Interruption**, outperforming open-source full-duplex baselines and matching or surpassing leading proprietary real-time systems.
+On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark (100 disfluent recordings, 66 single-tool + 34 multi-tool), DuplexAct achieves **62.0% Pass@1**, **97.7% Tool F1**, **100.0% Turn-Taking**, and the lowest **3.0% Early Interruption**, showing strong agentic performance across both open-source and proprietary real-time comparisons.
 
 <p align="center">
   <img src="assets/fig_fdb_v3_results.png" width="98%" alt="FDB v3.0 End-to-End Agentic Evaluation Results">
