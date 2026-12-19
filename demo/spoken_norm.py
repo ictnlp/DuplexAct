@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic Spoken Normalization for DuplexAct's streaming speech synthesis.
+"""Deterministic Spoken Normalization for LiveAct's streaming speech synthesis.
 
 Converts written-style formats returned by backend tools—currencies, decimals,
 years, and alphanumeric identifiers—into speakable English before injection into
