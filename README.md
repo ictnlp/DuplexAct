@@ -1,18 +1,18 @@
-# DuplexAct: A Lightweight Agentic Full-Duplex Speech-to-Speech Framework
+# LiveAct: A Lightweight Agentic Full-Duplex Speech-to-Speech Framework
 
 <p align="center">
   <!-- Replace # with your arXiv paper URL once released (e.g., https://arxiv.org/abs/XXXX.XXXXX) -->
   <a href="#"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?logo=arxiv&logoColor=white" alt="arXiv"></a>
-  <a href="https://github.com/ictnlp/DuplexAct"><img src="https://img.shields.io/badge/GitHub-ictnlp%2FDuplexAct-black?logo=github" alt="GitHub"></a>
-  <a href="https://huggingface.co/ICTNLP/DuplexAct"><img src="https://img.shields.io/badge/Hugging%20Face-ICTNLP%2FDuplexAct-yellow?logo=huggingface" alt="Hugging Face"></a>
+  <a href="https://github.com/ictnlp/LiveAct"><img src="https://img.shields.io/badge/GitHub-ictnlp%2FLiveAct-black?logo=github" alt="GitHub"></a>
+  <a href="https://huggingface.co/ICTNLP/LiveAct"><img src="https://img.shields.io/badge/Hugging%20Face-ICTNLP%2FLiveAct-yellow?logo=huggingface" alt="Hugging Face"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/Demo-CLI%20%26%20Gradio-blue" alt="Demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
 </p>
 
-**DuplexAct** is a **lightweight, well-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5**. Utilizing only 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use, overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
+**LiveAct** is a **lightweight, well-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5**. Utilizing only 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use, overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
 
 <p align="center">
-  <img src="assets/fig_method_duplexact.png" width="96%" alt="DuplexAct Framework Overview">
+  <img src="assets/fig_method_LiveAct.png" width="96%" alt="LiveAct Framework Overview">
 </p>
 
 ---
@@ -28,7 +28,7 @@
 
 ## Performance on Full-Duplex-Bench (FDB) v3.0
 
-On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark, DuplexAct achieves strong agentic performance across both open-source and proprietary real-time comparisons.
+On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark, LiveAct achieves strong agentic performance across both open-source and proprietary real-time comparisons.
 
 <p align="center">
   <img src="assets/fig_fdb_v3_results.png" width="98%" alt="FDB v3.0 End-to-End Agentic Evaluation Results">
@@ -49,9 +49,9 @@ On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark, DuplexAct 
 | Qwen-Audio-3.0-Realtime | 57.0 | 88.7 | 64.0 | 58.0 | **100.0** | 17.0 | — |
 | GPT-Realtime | 60.0 | 87.6 | 68.0 | 79.2 | 96.0 | 13.5 | 6.89s |
 | SeedDuplex 1.2.6.1 | 60.0 | 97.6 | **72.6** | 78.1 | 96.0 | 4.2 | — |
-| DuplexAct + deepseek-v4.1-flash-1017 | 57.0 | 96.5 | 67.5 | 60.0 | **100.0** | **3.0** | 6.72s |
-| DuplexAct + Qwen3.8-27B (Native) | 58.0 | **97.7** | 66.2 | 59.0 | **100.0** | **3.0** | 6.50s |
-| **DuplexAct + Whisper + Qwen3.8-27B** | **62.0** | 97.0 | 68.7 | 59.0 | **100.0** | **3.0** | 7.52s |
+| LiveAct + deepseek-v4.1-flash-1017 | 57.0 | 96.5 | 67.5 | 60.0 | **100.0** | **3.0** | 6.72s |
+| LiveAct + Qwen3.8-27B (Native) | 58.0 | **97.7** | 66.2 | 59.0 | **100.0** | **3.0** | 6.50s |
+| **LiveAct + Whisper + Qwen3.8-27B** | **62.0** | 97.0 | 68.7 | 59.0 | **100.0** | **3.0** | 7.52s |
 
 </details>
 
@@ -59,25 +59,25 @@ On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark, DuplexAct 
 
 ## Interactive Web Demo Preview
 
-DuplexAct ships with a standalone **Gradio Web Demo** (`demo/app_gradio.py`) allowing you to record or upload speech, switch between `agentic` and `general` dual system prompts, toggle Causal Whisper Grounding and Spoken Normalization, listen to the 24 kHz mono & full-duplex stereo timeline (`Left = User`, `Right = Agent`), and inspect the per-1s-unit JSON trace and tool calls.
+LiveAct ships with a standalone **Gradio Web Demo** (`demo/app_gradio.py`) allowing you to record or upload speech, switch between `agentic` and `general` dual system prompts, toggle Causal Whisper Grounding and Spoken Normalization, listen to the 24 kHz mono & full-duplex stereo timeline (`Left = User`, `Right = Agent`), and inspect the per-1s-unit JSON trace and tool calls.
 
 <p align="center">
-  <img src="assets/fig_demo_ui.png" width="96%" alt="DuplexAct Interactive Gradio Web Demo Preview">
+  <img src="assets/fig_demo_ui.png" width="96%" alt="LiveAct Interactive Gradio Web Demo Preview">
 </p>
 
 ---
 
 ## Repository Structure
 
-This repository contains the standalone **DuplexAct inference demo** and model download utilities:
+This repository contains the standalone **LiveAct inference demo** and model download utilities:
 
 ```text
-DuplexAct/
+LiveAct/
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
 ├── assets/
-│   ├── fig_method_duplexact.png       # Framework overview diagram
+│   ├── fig_method_LiveAct.png       # Framework overview diagram
 │   ├── fig_fdb_v3_results.png         # FDB v3.0 benchmark comparison chart
 │   └── fig_demo_ui.png                # Interactive Gradio Web Demo preview
 ├── scripts/
@@ -88,7 +88,7 @@ DuplexAct/
     ├── spoken_norm.py                 # Deterministic Spoken Normalization for streaming TTS
     ├── tools.py                       # Built-in pluggable demo tools (Travel, Finance, Housing, E-Commerce)
     ├── backend.py                     # OpenAI-compatible Agentic LLM executor + optional Causal Whisper Grounder
-    ├── engine.py                      # DuplexAct 1s-clock native S2S streaming engine
+    ├── engine.py                      # LiveAct 1s-clock native S2S streaming engine
     ├── run_demo.py                    # CLI demo (outputs mono 24kHz WAV, stereo User/Agent WAV, JSON trace)
     └── app_gradio.py                  # Interactive Gradio Web Demo
 ```
@@ -100,11 +100,11 @@ DuplexAct/
 Requires Python 3.10+ and a CUDA GPU (24 GB+ VRAM recommended for the 8B full-duplex frontend).
 
 ```bash
-git clone https://github.com/ictnlp/DuplexAct.git
-cd DuplexAct
+git clone https://github.com/ictnlp/LiveAct.git
+cd LiveAct
 
-conda create -n duplexact python=3.10 -y
-conda activate duplexact
+conda create -n LiveAct python=3.10 -y
+conda activate LiveAct
 
 pip install -r requirements.txt
 ```
@@ -115,12 +115,12 @@ pip install -r requirements.txt
 
 ## 2. Download Required Models
 
-DuplexAct combines **three modular components** (plus one optional ASR plug-in):
+LiveAct combines **three modular components** (plus one optional ASR plug-in):
 
 | Component | Recommended Model / Source | Local Directory | Required? |
 | :--- | :--- | :--- | :---: |
 | **1. Base Full-Duplex Backbone** | [`openbmb/MiniCPM-o-4_5`](https://huggingface.co/openbmb/MiniCPM-o-4_5) | `models/MiniCPM-o-4_5` | Yes |
-| **2. DuplexAct Adapter Weights** | [`ICTNLP/DuplexAct`](https://huggingface.co/ICTNLP/DuplexAct) *(Hugging Face)* | `checkpoints/DuplexAct-8B-LoRA` | Yes |
+| **2. LiveAct Adapter Weights** | [`ICTNLP/LiveAct`](https://huggingface.co/ICTNLP/LiveAct) *(Hugging Face)* | `checkpoints/LiveAct-8B-LoRA` | Yes |
 | **3. Pluggable Agentic LLM Backend** | Any OpenAI-compatible LLM (e.g., `Qwen/Qwen3.8-27B`, `Qwen/Qwen2.5-32B-Instruct`, `deepseek-ai/DeepSeek-V4.1-Flash`, or hosted API) | Local `vLLM` / Remote API | Yes *(for Agentic mode)* |
 | **4. Causal ASR Grounding** | [`openai-whisper` `large-v3`](https://github.com/openai/whisper) | `models/whisper` *(auto-cached)* | Optional |
 
@@ -129,7 +129,7 @@ DuplexAct combines **three modular components** (plus one optional ASR plug-in):
 ```bash
 python scripts/download_models.py \
   --base-model-repo openbmb/MiniCPM-o-4_5 \
-  --adapter-repo ICTNLP/DuplexAct \
+  --adapter-repo ICTNLP/LiveAct \
   --download-whisper
 ```
 
@@ -138,7 +138,7 @@ If you also want to download a local open-source Agentic LLM to serve with `vLLM
 ```bash
 python scripts/download_models.py \
   --base-model-repo openbmb/MiniCPM-o-4_5 \
-  --adapter-repo ICTNLP/DuplexAct \
+  --adapter-repo ICTNLP/LiveAct \
   --agentic-model-repo Qwen/Qwen3.8-27B \
   --download-whisper
 ```
@@ -149,14 +149,14 @@ python scripts/download_models.py \
 # 1. Base MiniCPM-o 4.5
 huggingface-cli download openbmb/MiniCPM-o-4_5 --local-dir models/MiniCPM-o-4_5
 
-# 2. DuplexAct LoRA + audio_projection_layer weights
-huggingface-cli download ICTNLP/DuplexAct --local-dir checkpoints/DuplexAct-8B-LoRA
+# 2. LiveAct LoRA + audio_projection_layer weights
+huggingface-cli download ICTNLP/LiveAct --local-dir checkpoints/LiveAct-8B-LoRA
 ```
 
-Verify that `checkpoints/DuplexAct-8B-LoRA` contains:
+Verify that `checkpoints/LiveAct-8B-LoRA` contains:
 
 ```text
-checkpoints/DuplexAct-8B-LoRA/
+checkpoints/LiveAct-8B-LoRA/
 ├── audio_projection_layer.pt          # Adapted audio projection layer (~41 MB)
 └── lora_adapter/
     ├── adapter_config.json            # WiSE-FT merged PEFT config (r=64, lora_alpha=128)
@@ -169,7 +169,7 @@ checkpoints/DuplexAct-8B-LoRA/
 
 ## 3. Serve the Pluggable Agentic Backend
 
-DuplexAct communicates with the backend via the standard **OpenAI Chat Completions (Tool Calling) API**.
+LiveAct communicates with the backend via the standard **OpenAI Chat Completions (Tool Calling) API**.
 
 ### Option A: Local Open-Source LLM via `vLLM`
 
@@ -196,7 +196,7 @@ Simply point `--backend-url`, `--backend-model`, and `--backend-api-key` to your
 ```bash
 python demo/run_demo.py \
   --base-model models/MiniCPM-o-4_5 \
-  --adapter checkpoints/DuplexAct-8B-LoRA \
+  --adapter checkpoints/LiveAct-8B-LoRA \
   --input-wav /path/to/user_request.wav \
   --mode agentic \
   --backend-url http://127.0.0.1:8000/v1 \
@@ -209,7 +209,7 @@ python demo/run_demo.py \
 ```bash
 python demo/run_demo.py \
   --base-model models/MiniCPM-o-4_5 \
-  --adapter checkpoints/DuplexAct-8B-LoRA \
+  --adapter checkpoints/LiveAct-8B-LoRA \
   --input-wav /path/to/user_request.wav \
   --mode agentic \
   --backend-url http://127.0.0.1:8000/v1 \
@@ -223,15 +223,15 @@ python demo/run_demo.py \
 ```bash
 python demo/run_demo.py \
   --base-model models/MiniCPM-o-4_5 \
-  --adapter checkpoints/DuplexAct-8B-LoRA \
+  --adapter checkpoints/LiveAct-8B-LoRA \
   --input-wav /path/to/conversation.wav \
   --mode general \
   --output-dir outputs/general_demo
 ```
 
 Each run saves three files to `--output-dir`:
-- `agent_24k.wav` — 24 kHz mono synthesized speech from DuplexAct.
-- `stereo_userL_agentR_24k.wav` — 24 kHz stereo timeline (`Left = User`, `Right = DuplexAct`) to inspect turn-taking, filler overlap, distractor rejection, and instant barge-in abort.
+- `agent_24k.wav` — 24 kHz mono synthesized speech from LiveAct.
+- `stereo_userL_agentR_24k.wav` — 24 kHz stereo timeline (`Left = User`, `Right = LiveAct`) to inspect turn-taking, filler overlap, distractor rejection, and instant barge-in abort.
 - `trace.json` — Per-1s-unit decisions, delegation triggers, backend tool calls, barge-in events, and latency telemetry.
 
 > **Scheduling Modes:** By default, `run_demo.py` uses deterministic timeline scheduling based on measured backend latency for reproducible offline WAV replay, with revision tracking that discards superseded results on `update`/`cancel`. Pass `--concurrent` to dispatch backend tool execution and optional Whisper grounding on real background worker threads paced on a monotonic 1s wall clock.
@@ -241,7 +241,7 @@ Each run saves three files to `--output-dir`:
 ```bash
 python demo/app_gradio.py \
   --base-model models/MiniCPM-o-4_5 \
-  --adapter checkpoints/DuplexAct-8B-LoRA \
+  --adapter checkpoints/LiveAct-8B-LoRA \
   --backend-url http://127.0.0.1:8000/v1 \
   --backend-model Qwen/Qwen3.8-27B \
   --whisper-model large-v3 \
@@ -254,10 +254,10 @@ Then open `http://127.0.0.1:7860` in your browser to record or upload speech, sw
 
 ## Extending with Custom Tools
 
-Because DuplexAct's speech frontend is completely schema-agnostic, adding new tools or MCP connectors requires **zero retraining**—just register them on `DemoToolRegistry`:
+Because LiveAct's speech frontend is completely schema-agnostic, adding new tools or MCP connectors requires **zero retraining**—just register them on `DemoToolRegistry`:
 
 ```python
-from demo import DemoToolRegistry, DuplexActEngine
+from demo import DemoToolRegistry, LiveActEngine
 
 registry = DemoToolRegistry()
 registry.register(
@@ -277,7 +277,7 @@ registry.register(
     },
 )
 
-engine = DuplexActEngine("models/MiniCPM-o-4_5", "checkpoints/DuplexAct-8B-LoRA")
+engine = LiveActEngine("models/MiniCPM-o-4_5", "checkpoints/LiveAct-8B-LoRA")
 result = engine.run_wav(
     "my_query.wav",
     mode="agentic",
@@ -291,11 +291,11 @@ result = engine.run_wav(
 
 ## Citation
 
-If you find DuplexAct useful in your research or applications, please cite:
+If you find LiveAct useful in your research or applications, please cite:
 
 ```bibtex
-@article{guo2026duplexact,
-  title   = {DuplexAct: A Lightweight Agentic Full-Duplex Speech-to-Speech Framework},
+@article{guo2026LiveAct,
+  title   = {LiveAct: A Lightweight Agentic Full-Duplex Speech-to-Speech Framework},
   author  = {Guo, Shoutao and Bu, Mengyu and Zhou, Yan and Hong, Yun and Feng, Yang},
   year    = {2026}
 }
@@ -307,4 +307,4 @@ If you find DuplexAct useful in your research or applications, please cite:
 
 ## Acknowledgements
 
-DuplexAct is built upon [MiniCPM-o 4.5](https://huggingface.co/openbmb/MiniCPM-o-4_5) and [CosyVoice 2](https://github.com/FunAudioLLM/CosyVoice). We thank the open-source community for releasing these models and evaluation benchmarks.
+LiveAct is built upon [MiniCPM-o 4.5](https://huggingface.co/openbmb/MiniCPM-o-4_5) and [CosyVoice 2](https://github.com/FunAudioLLM/CosyVoice). We thank the open-source community for releasing these models and evaluation benchmarks.
