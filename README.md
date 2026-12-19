@@ -5,7 +5,6 @@
   <a href="#"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://github.com/ictnlp/DuplexAct"><img src="https://img.shields.io/badge/GitHub-ictnlp%2FDuplexAct-black?logo=github" alt="GitHub"></a>
   <a href="https://huggingface.co/ICTNLP/DuplexAct"><img src="https://img.shields.io/badge/Hugging%20Face-ICTNLP%2FDuplexAct-yellow?logo=huggingface" alt="Hugging Face"></a>
-  <a href="https://huggingface.co/openbmb/MiniCPM-o-4_5"><img src="https://img.shields.io/badge/Base%20Model-MiniCPM--o%204.5-green" alt="Base Model"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/Demo-CLI%20%26%20Gradio-blue" alt="Demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
 </p>
