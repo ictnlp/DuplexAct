@@ -12,7 +12,7 @@
 **LiveAct** is a **lightweight, well-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5**. Utilizing only 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use, overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
 
 <p align="center">
-  <img src="assets/fig_method_LiveAct.png" width="96%" alt="LiveAct Framework Overview">
+  <img src="assets/fig_method_liveact.png" width="96%" alt="LiveAct Framework Overview">
 </p>
 
 ---
