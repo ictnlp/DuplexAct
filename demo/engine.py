@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""DuplexAct 1s-clock Native Streaming Speech-to-Speech Engine.
+"""LiveAct 1s-clock Native Streaming Speech-to-Speech Engine.
 
 Loads:
   1. Base open-source MiniCPM-o 4.5 (`openbmb/MiniCPM-o-4_5` or local path)
-  2. DuplexAct WiSE-FT LoRA adapter + `audio_projection_layer.pt` (from Hugging Face or local dir)
+  2. LiveAct WiSE-FT LoRA adapter + `audio_projection_layer.pt` (from Hugging Face or local dir)
   3. Native streaming TTS (`minicpmtts` + CosyVoice2 `Token2wav`)
   4. Optional pluggable Agentic LLM backend + optional Causal Whisper ASR Grounder
 
 Note on checkpoint control tokens:
-  The released DuplexAct checkpoint serializes schema-agnostic delegation triggers
+  The released LiveAct checkpoint serializes schema-agnostic delegation triggers
   (`delegate`, `update`, `cancel`) and returned results using MiniCPM-o 4.5's native
   `<tool_call>` and `<tool_response>` delimiter tokens.
 """
@@ -55,7 +55,7 @@ if not hasattr(DynamicCache, "get_usable_length"):
 
     DynamicCache.get_usable_length = _dynamic_cache_get_usable_length
 
-# Dual System Prompts matching the released DuplexAct checkpoint
+# Dual System Prompts matching the released LiveAct checkpoint
 AGENTIC_SYSTEM_PROMPT = (
     "Streaming Omni Conversation. Respond naturally in real time. "
     "Use <tool_call> when external backend actions or lookups are required, "
@@ -103,7 +103,7 @@ def resolve_local_or_hf_path(path_or_repo: str | Path, allow_patterns: Optional[
 
 
 @dataclasses.dataclass
-class DuplexActResult:
+class LiveActResult:
     """Outputs of a single full-duplex streaming run."""
 
     transcript: str
@@ -128,13 +128,13 @@ class DuplexActResult:
         }
 
 
-class DuplexActEngine:
-    """End-to-end 1s-clock native S2S streaming engine for DuplexAct."""
+class LiveActEngine:
+    """End-to-end 1s-clock native S2S streaming engine for LiveAct."""
 
     def __init__(
         self,
         base_model_path: str | Path = "openbmb/MiniCPM-o-4_5",
-        adapter_path: str | Path = "checkpoints/DuplexAct-8B-LoRA",
+        adapter_path: str | Path = "checkpoints/LiveAct-8B-LoRA",
         ref_audio_path: Optional[str | Path] = None,
         device: str = "cuda:0",
         whisper_model: Optional[str] = None,
@@ -160,7 +160,7 @@ class DuplexActEngine:
                 )
             self.ref_audio_path = found
 
-        print(f"[DuplexAct] Loading base MiniCPM-o 4.5 from: {base_dir}", flush=True)
+        print(f"[LiveAct] Loading base MiniCPM-o 4.5 from: {base_dir}", flush=True)
         self.tokenizer = AutoTokenizer.from_pretrained(str(base_dir), trust_remote_code=True)
         self.processor = AutoProcessor.from_pretrained(str(base_dir), trust_remote_code=True)
         cfg = AutoConfig.from_pretrained(str(base_dir), trust_remote_code=True)
@@ -188,7 +188,7 @@ class DuplexActEngine:
             slide_stride_seconds=10.0,
         )
 
-        # Load & fold DuplexAct LoRA weights + audio_projection_layer.pt
+        # Load & fold LiveAct LoRA weights + audio_projection_layer.pt
         lora_dir = adapter_dir / "lora_adapter" if (adapter_dir / "lora_adapter").exists() else adapter_dir
         proj_path = adapter_dir / "audio_projection_layer.pt"
         if not (lora_dir / "adapter_config.json").exists():
@@ -196,13 +196,13 @@ class DuplexActEngine:
         if not proj_path.exists():
             raise FileNotFoundError(f"Missing audio_projection_layer.pt under {adapter_dir}")
 
-        print(f"[DuplexAct] Loading & merging LoRA + audio projection from: {adapter_dir}", flush=True)
+        print(f"[LiveAct] Loading & merging LoRA + audio projection from: {adapter_dir}", flush=True)
         self.model.llm = PeftModel.from_pretrained(self.model.llm, str(lora_dir), is_trainable=False)
         self.model.llm = self.model.llm.merge_and_unload()
         proj_sd = torch.load(proj_path, map_location=self.device, weights_only=True)
         self.model.audio_projection_layer.load_state_dict(proj_sd, strict=True)
 
-        print("[DuplexAct] Initializing native streaming TTS (minicpmtts + Token2wav)...", flush=True)
+        print("[LiveAct] Initializing native streaming TTS (minicpmtts + Token2wav)...", flush=True)
         self.model.init_tts()
         self.model.eval()
         self.duplex = self.model.as_duplex()
@@ -211,10 +211,10 @@ class DuplexActEngine:
 
         self.grounder: Optional[CausalWhisperGrounder] = None
         if whisper_model:
-            print(f"[DuplexAct] Loading optional Causal Whisper Grounder: {whisper_model}", flush=True)
+            print(f"[LiveAct] Loading optional Causal Whisper Grounder: {whisper_model}", flush=True)
             self.grounder = CausalWhisperGrounder(whisper_model, device=str(self.device))
 
-        print("[DuplexAct] Ready.", flush=True)
+        print("[LiveAct] Ready.", flush=True)
 
     @torch.inference_mode()
     def run_wav(
@@ -232,7 +232,7 @@ class DuplexActEngine:
         force_listen_units: int = 1,
         tool_registry: Optional[DemoToolRegistry] = None,
         concurrent: bool = False,
-    ) -> DuplexActResult:
+    ) -> LiveActResult:
         """Stream an input audio file unit-by-unit on the 1s clock and synthesize 24kHz S2S audio.
 
         Args:
@@ -782,7 +782,7 @@ class DuplexActEngine:
             "num_speak_units": len(all_speak_ms_list),
         }
 
-        return DuplexActResult(
+        return LiveActResult(
             transcript=" ".join(spoken_pieces).strip(),
             agent_audio_24k=agent_audio,
             stereo_audio_24k=stereo_audio,
