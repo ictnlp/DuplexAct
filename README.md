@@ -1,13 +1,13 @@
 # DuplexAct: A Lightweight Agentic Full-Duplex Speech-to-Speech Framework
 
 <p align="center">
+  <!-- Replace # with your arXiv paper URL once released (e.g., https://arxiv.org/abs/XXXX.XXXXX) -->
+  <a href="#"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://github.com/ictnlp/DuplexAct"><img src="https://img.shields.io/badge/GitHub-ictnlp%2FDuplexAct-black?logo=github" alt="GitHub"></a>
   <a href="https://huggingface.co/ICTNLP/DuplexAct"><img src="https://img.shields.io/badge/Hugging%20Face-ICTNLP%2FDuplexAct-yellow?logo=huggingface" alt="Hugging Face"></a>
   <a href="https://huggingface.co/openbmb/MiniCPM-o-4_5"><img src="https://img.shields.io/badge/Base%20Model-MiniCPM--o%204.5-green" alt="Base Model"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/Demo-CLI%20%26%20Gradio-blue" alt="Demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
-  <a href="mailto:guoshoutao@ict.ac.cn"><img src="https://img.shields.io/badge/Contact-guoshoutao%40ict.ac.cn-red?logo=gmail&logoColor=white" alt="Email"></a>
-  <a href="https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN"><img src="https://img.shields.io/badge/Google%20Scholar-Shoutao%20Guo-4285F4?logo=googlescholar&logoColor=white" alt="Google Scholar"></a>
 </p>
 
 **DuplexAct** is a **lightweight, high-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. Updating only **1.32% of parameters** (LoRA + audio projection layer) on 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use (`62.0%` Pass@1, `97.7%` Tool F1 on FDB v3.0), overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
