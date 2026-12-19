@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive Gradio Web Demo for DuplexAct."""
+"""Interactive Gradio Web Demo for LiveAct."""
 
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ if str(REPO_ROOT) not in sys.path:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Launch DuplexAct Gradio Web Demo.")
+    parser = argparse.ArgumentParser(description="Launch LiveAct Gradio Web Demo.")
     parser.add_argument("--base-model", type=str, default="models/MiniCPM-o-4_5")
-    parser.add_argument("--adapter", type=str, default="checkpoints/DuplexAct-8B-LoRA")
+    parser.add_argument("--adapter", type=str, default="checkpoints/LiveAct-8B-LoRA")
     parser.add_argument("--ref-audio", type=str, default=None)
     parser.add_argument("--backend-url", type=str, default="http://127.0.0.1:8000/v1")
     parser.add_argument("--backend-model", type=str, default="Qwen/Qwen3.8-27B")
@@ -35,9 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
 
-    from demo.engine import DuplexActEngine
+    from demo.engine import LiveActEngine
 
-    engine = DuplexActEngine(
+    engine = LiveActEngine(
         base_model_path=args.base_model,
         adapter_path=args.adapter,
         ref_audio_path=args.ref_audio,
@@ -77,9 +77,9 @@ def main() -> None:
             trace_pretty,
         )
 
-    with gr.Blocks(title="DuplexAct Demo") as demo:
+    with gr.Blocks(title="LiveAct Demo") as demo:
         gr.Markdown(
-            "# DuplexAct: Lightweight Agentic Full-Duplex Speech-to-Speech Demo\n"
+            "# LiveAct: Lightweight Agentic Full-Duplex Speech-to-Speech Demo\n"
             "Upload or record a spoken request (e.g., *\"Track order ABC123\"*, *\"Search flights to London on August 20th\"*, "
             "or speech with disfluencies / backchannels / mid-turn barge-ins) to hear real-time 1s-clock full-duplex delegation."
         )
@@ -106,10 +106,10 @@ def main() -> None:
                         interactive=engine.grounder is not None,
                         label="Causal Whisper Grounding (launch with --whisper-model to enable)",
                     )
-                run_btn = gr.Button("Run DuplexAct Streaming S2S", variant="primary")
+                run_btn = gr.Button("Run LiveAct Streaming S2S", variant="primary")
 
             with gr.Column(scale=1):
-                out_agent = gr.Audio(label="DuplexAct Agent Audio (24kHz Mono)", type="numpy")
+                out_agent = gr.Audio(label="LiveAct Agent Audio (24kHz Mono)", type="numpy")
                 out_stereo = gr.Audio(label="Full-Duplex Stereo Timeline (Left=User, Right=Agent)", type="numpy")
                 out_text = gr.Textbox(label="Spoken Response Transcript", lines=3)
                 out_trace = gr.Code(label="1s Unit Trace, Tool Calls & Latency Summary", language="json")
