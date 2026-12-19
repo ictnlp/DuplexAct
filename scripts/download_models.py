@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Download open-source models required to run the DuplexAct demo.
+"""Download open-source models required to run the LiveAct demo.
 
 Downloads:
   1. Base full-duplex backbone: openbmb/MiniCPM-o-4_5
-  2. DuplexAct LoRA + audio_projection_layer checkpoint from Hugging Face
+  2. LiveAct LoRA + audio_projection_layer checkpoint from Hugging Face
   3. (Optional) Local Agentic LLM backend (e.g., Qwen/Qwen3.8-27B or any OpenAI-compatible model)
   4. (Optional) Whisper-large-v3 weights for Causal ASR Grounding
 """
@@ -28,7 +28,7 @@ def download_repo(repo_id: str, local_dir: Path, token: str | None = None) -> No
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Download required models for the DuplexAct demo.")
+    parser = argparse.ArgumentParser(description="Download required models for the LiveAct demo.")
     parser.add_argument(
         "--base-model-repo",
         type=str,
@@ -38,8 +38,8 @@ def main() -> None:
     parser.add_argument(
         "--adapter-repo",
         type=str,
-        default="ICTNLP/DuplexAct",
-        help="Hugging Face repo ID for the released DuplexAct LoRA + audio_projection_layer weights.",
+        default="ICTNLP/LiveAct",
+        help="Hugging Face repo ID for the released LiveAct LoRA + audio_projection_layer weights.",
     )
     parser.add_argument(
         "--agentic-model-repo",
@@ -56,7 +56,7 @@ def main() -> None:
     parser.add_argument("--models-dir", type=Path, default=Path("models"))
     parser.add_argument("--checkpoints-dir", type=Path, default=Path("checkpoints"))
     parser.add_argument("--skip-base", action="store_true", help="Skip downloading base MiniCPM-o 4.5.")
-    parser.add_argument("--skip-adapter", action="store_true", help="Skip downloading DuplexAct LoRA adapter.")
+    parser.add_argument("--skip-adapter", action="store_true", help="Skip downloading LiveAct LoRA adapter.")
     parser.add_argument("--hf-token", type=str, default=None, help="Optional Hugging Face access token.")
     args = parser.parse_args()
 
@@ -64,7 +64,7 @@ def main() -> None:
         download_repo(args.base_model_repo, args.models_dir / "MiniCPM-o-4_5", token=args.hf_token)
 
     if not args.skip_adapter:
-        download_repo(args.adapter_repo, args.checkpoints_dir / "DuplexAct-8B-LoRA", token=args.hf_token)
+        download_repo(args.adapter_repo, args.checkpoints_dir / "LiveAct-8B-LoRA", token=args.hf_token)
 
     if args.agentic_model_repo:
         model_folder = args.agentic_model_repo.split("/")[-1]
