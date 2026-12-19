@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
 </p>
 
-**DuplexAct** is a **lightweight, high-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. Updating only **1.32% of parameters** (LoRA + audio projection layer) on 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use (`62.0%` Pass@1, `97.7%` Tool F1 on FDB v3.0), overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
+**DuplexAct** is a **lightweight, well-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5 (8B)**. Utilizing only 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use (`62.0%` Pass@1, `97.7%` Tool F1 on FDB v3.0), overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
 
 <p align="center">
   <img src="assets/fig_method_duplexact.png" width="96%" alt="DuplexAct Framework Overview">
@@ -20,16 +20,16 @@
 
 ## Highlights
 
-- **Lightweight Parameter-Efficient Adaptation**: Adapts only `1.32%` (`113.3M` / `8.61B`) of MiniCPM-o 4.5 via two-stage distractor-aware adaptation + zero-retraining WiSE-FT weight-space merging (`alpha = 0.85`).
-- **Real-Time 1s-Clock Native S2S**: Runs native `minicpmtts` + CosyVoice2 `Token2wav` (`24 kHz`) with sub-second steady-state speaking latency (`787.4 ms` steady speak, `103.9 ms` listen), paired with atomic **Instant Barge-in Abort & TTS Cache Reset** upon the 1s-clock `<|listen|>` decision.
-- **Pluggable Asynchronous Agentic Backends**: Schema-agnostic delegation (`delegate` / `update` / `cancel`) works with any OpenAI-compatible LLM server (local `vLLM` / `SGLang` / `Ollama` or remote APIs) without retraining the speech frontend.
+- **Lightweight Parameter-Efficient Adaptation**: Adapts only `1.32%` parameters of MiniCPM-o 4.5 via two-stage distractor-aware adaptation + zero-retraining WiSE-FT weight-space merging (`alpha = 0.85`).
+- **Real-Time 1s-Clock Native S2S**: Runs native `minicpmtts` + CosyVoice2 `Token2wav` (`24 kHz`) with sub-second steady-state speaking latency, paired with atomic **Instant Barge-in Abort & TTS Cache Reset** upon the 1s-clock `<|listen|>` decision.
+- **Pluggable Asynchronous Agentic Backends**: Schema-agnostic delegation (`delegate` / `update` / `cancel`) works with any OpenAI-compatible LLM server (local `vLLM` / `SGLang` / `Ollama` or remote APIs) without retraining the speech frontend. We employ Qwen3.8-27B and DeepSeek-V4.1-Flash-1017 in our experiments.
 - **Optional Causal ASR Grounding & Spoken Normalization**: Optionally runs strictly causal `Whisper-large-v3` over the audio prefix for higher slot accuracy under disfluency, and normalizes currencies, decimals, years, and alphanumeric IDs before streaming speech synthesis.
 
 ---
 
 ## Performance on Full-Duplex-Bench (FDB) v3.0
 
-On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark (100 disfluent recordings, 66 single-tool + 34 multi-tool), DuplexAct achieves **62.0% Pass@1**, **97.7% Tool F1**, **100.0% Turn-Taking**, and the lowest **3.0% Early Interruption**, showing strong agentic performance across both open-source and proprietary real-time comparisons.
+On the **Full-Duplex-Bench (FDB) v3.0** end-to-end agentic benchmark, DuplexAct achieves strong agentic performance across both open-source and proprietary real-time comparisons.
 
 <p align="center">
   <img src="assets/fig_fdb_v3_results.png" width="98%" alt="FDB v3.0 End-to-End Agentic Evaluation Results">
