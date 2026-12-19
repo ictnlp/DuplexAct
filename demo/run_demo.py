@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line demo for DuplexAct full-duplex agentic Speech-to-Speech interaction."""
+"""Command-line demo for LiveAct full-duplex agentic Speech-to-Speech interaction."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ if str(REPO_ROOT) not in sys.path:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run DuplexAct full-duplex Speech-to-Speech demo on an input WAV file."
+        description="Run LiveAct full-duplex Speech-to-Speech demo on an input WAV file."
     )
     parser.add_argument(
         "--base-model",
@@ -28,8 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--adapter",
         type=str,
-        default="checkpoints/DuplexAct-8B-LoRA",
-        help="Local path or Hugging Face repo ID containing DuplexAct `lora_adapter/` + `audio_projection_layer.pt`.",
+        default="checkpoints/LiveAct-8B-LoRA",
+        help="Local path or Hugging Face repo ID containing LiveAct `lora_adapter/` + `audio_projection_layer.pt`.",
     )
     parser.add_argument(
         "--ref-audio",
@@ -103,9 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
 
-    from demo.engine import DuplexActEngine
+    from demo.engine import LiveActEngine
 
-    engine = DuplexActEngine(
+    engine = LiveActEngine(
         base_model_path=args.base_model,
         adapter_path=args.adapter,
         ref_audio_path=args.ref_audio,
@@ -135,7 +135,7 @@ def main() -> None:
     sf.write(str(stereo_wav), result.stereo_audio_24k, result.sample_rate, subtype="PCM_16")
     trace_json.write_text(json.dumps(result.to_metadata_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print("\n================ DuplexAct Demo Summary ================")
+    print("\n================ LiveAct Demo Summary ================")
     print(f"Spoken Response : {result.transcript}")
     print(f"Tool Calls      : {len(result.tool_calls)}")
     for tc in result.tool_calls:
