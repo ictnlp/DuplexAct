@@ -300,6 +300,10 @@ If you find DuplexAct useful in your research or applications, please cite:
 }
 ```
 
+## Contact
+
+For questions, feedback, or collaboration inquiries, feel free to open an issue or reach out to Shoutao Guo at [`guoshoutao@ict.ac.cn`](mailto:guoshoutao@ict.ac.cn).
+
 ## Acknowledgements
 
 DuplexAct is built upon [MiniCPM-o 4.5](https://huggingface.co/openbmb/MiniCPM-o-4_5) and [CosyVoice 2](https://github.com/FunAudioLLM/CosyVoice). We thank the open-source community for releasing these models and evaluation benchmarks.
