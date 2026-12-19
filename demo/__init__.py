@@ -1,4 +1,4 @@
-"""DuplexAct standalone demo package."""
+"""LiveAct standalone demo package."""
 
 from .spoken_norm import normalize_spoken_text
 from .tools import DEMO_TOOL_SCHEMAS, DemoToolRegistry
@@ -10,8 +10,8 @@ __all__ = [
     "CausalWhisperGrounder",
     "DEMO_TOOL_SCHEMAS",
     "DemoToolRegistry",
-    "DuplexActEngine",
-    "DuplexActResult",
+    "LiveActEngine",
+    "LiveActResult",
     "normalize_spoken_text",
 ]
 
@@ -21,7 +21,7 @@ def __getattr__(name: str):
         from . import backend
 
         return getattr(backend, name)
-    if name in ("AGENTIC_SYSTEM_PROMPT", "GENERAL_SYSTEM_PROMPT", "DuplexActEngine", "DuplexActResult"):
+    if name in ("AGENTIC_SYSTEM_PROMPT", "GENERAL_SYSTEM_PROMPT", "LiveActEngine", "LiveActResult"):
         from . import engine
 
         return getattr(engine, name)
