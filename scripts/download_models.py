@@ -38,7 +38,7 @@ def main() -> None:
     parser.add_argument(
         "--adapter-repo",
         type=str,
-        default="guoshoutao/DuplexAct-8B-LoRA",
+        default="ICTNLP/DuplexAct",
         help="Hugging Face repo ID for the released DuplexAct LoRA + audio_projection_layer weights.",
     )
     parser.add_argument(
