@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Built-in pluggable demo tool suite for DuplexAct.
+"""Built-in pluggable demo tool suite for LiveAct.
 
 Provides 12 lightweight mock tools across four domains (Travel, Finance, Housing,
 and E-Commerce) so the demo runs end-to-end out of the box with zero external API keys.
