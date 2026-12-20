@@ -9,6 +9,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey" alt="License"></a>
 </p>
 
+> **[Shoutao Guo](https://scholar.google.com/citations?user=XwHtPyAAAAAJ&hl=zh-CN), [Mengyu Bu](https://scholar.google.com/citations?user=lgBCajwAAAAJ&hl=en), [Yan Zhou](https://scholar.google.com/citations?user=n2TrZ-IAAAAJ&hl=zh-CN), [Yun Hong](https://scholar.google.com/citations?user=2ul-8PsAAAAJ), [Yang Feng*](https://people.ucas.edu.cn/~yangfeng?language=en)**
+
 **LiveAct** is a **lightweight, well-performing agentic full-duplex speech-to-speech (S2S) framework** built on **MiniCPM-o 4.5**. Utilizing only 1,082 hours of speech, it decouples 1s-clock floor control from pluggable asynchronous tool-using backends—delivering strong agentic tool use, overlap robustness, and instant barge-in abort while preserving general spoken intelligence.
 
 <p align="center">
