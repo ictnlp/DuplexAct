@@ -2,7 +2,7 @@
 
 <p align="center">
   <!-- Replace # with your arXiv paper URL once released (e.g., https://arxiv.org/abs/XXXX.XXXXX) -->
-  <a href="#"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?logo=arxiv&logoColor=white" alt="arXiv"></a>
+  <a href="https://arxiv.org/abs/2612.32383"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://github.com/ictnlp/LiveAct"><img src="https://img.shields.io/badge/GitHub-ictnlp%2FLiveAct-black?logo=github" alt="GitHub"></a>
   <a href="https://huggingface.co/ICTNLP/LiveAct"><img src="https://img.shields.io/badge/Hugging%20Face-ICTNLP%2FLiveAct-yellow?logo=huggingface" alt="Hugging Face"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/Demo-CLI%20%26%20Gradio-blue" alt="Demo"></a>
